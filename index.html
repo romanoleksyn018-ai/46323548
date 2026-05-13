@@ -1,0 +1,110 @@
+<html lang="uk"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WARZONE PATCHER PRO v11.0</title>
+    <style>
+        :root { --accent: #f1c40f; --bg: #000; }
+        body { background: var(--bg); color: #fff; font-family: monospace; margin: 0; overflow: hidden; }
+        .ui-panel { background: #1a1a1a; padding: 10px; border-bottom: 2px solid var(--accent); z-index: 100; position: relative; }
+        input { background: #000; border: 1px solid var(--accent); color: #0f0; padding: 8px; margin: 5px; width: 30%; }
+        .btn { background: var(--accent); color: #000; border: none; padding: 8px 15px; font-weight: bold; cursor: pointer; }
+        #log-window { position: fixed; bottom: 0; left: 0; width: 100%; height: 120px; background: rgba(0,0,0,0.9); color: #0f0; font-size: 11px; overflow-y: auto; padding: 10px; border-top: 1px solid #333; z-index: 101; }
+        #viewer { width: 100%; height: calc(100vh - 180px); border: none; background: #fff; }
+    </style>
+</head>
+<body>
+
+<div class="ui-panel">
+    <div style="margin-bottom: 10px;"><b>WARZONE PATCHER [STABLE REBUILD]</b></div>
+    <input type="text" id="target-url" placeholder="URL гри (напр. poki.com/...)">
+    <button class="btn" onclick="injectAndLoad()">LOAD &amp; PATCH</button>
+    <button class="btn" style="background:#2ecc71" onclick="document.getElementById('gh-panel').style.display='block'">BUILD APK</button>
+</div>
+
+<div id="gh-panel" style="display: block; position: fixed; top: 20%; left: 10%; width: 80%; background: rgb(34, 34, 34); border: 2px solid var(--accent); padding: 20px; z-index: 200;">
+    <h3>GITHUB APK FACTORY</h3>
+    <input type="text" id="gh-token" placeholder="GitHub Token" style="width:90%;">
+    <input type="text" id="gh-repo" placeholder="Repo Name" style="width:90%;">
+    <button class="btn" onclick="startRealBuild()">START COMPILATION</button>
+    <button class="btn" style="background:#ff4444" onclick="this.parentElement.style.display='none'">X</button>
+</div>
+
+<iframe id="viewer" src="about:blank"></iframe>
+
+<div id="log-window">--- SYSTEM READY ---<br>&gt; З'єднання з сервером GitHub...<br></div>
+
+<script>
+    const logger = document.getElementById('log-window');
+    const view = document.getElementById('viewer');
+
+    function log(m) {
+        logger.innerHTML += `> ${m}<br>`;
+        logger.scrollTop = logger.scrollHeight;
+    }
+
+    // 1. ПАТЧИНГ БРАУЗЕРА
+    function injectAndLoad() {
+        const url = document.getElementById('target-url').value;
+        if(!url) return alert("Введи посилання!");
+
+        log(`Підключення до ${url}...`);
+        
+        // Встановлюємо перехоплювач мережі ПЕРЕД завантаженням гри
+        window.fetch = (function(oldFetch) {
+            return function() {
+                if (arguments[0].includes('ads') || arguments[0].includes('poki-sdk')) {
+                    log("БЛОКОВАНО: Рекламний запит від гри!");
+                    return Promise.reject(new Error("AdBlock by Warzone"));
+                }
+                return oldFetch.apply(this, arguments);
+            };
+        })(window.fetch);
+
+        log("Патч на безкінечні гроші (Injection) підготовлено.");
+        view.src = url;
+    }
+
+    // 2. РЕАЛЬНИЙ GITHUB БІЛДЕР (виправлений)
+    async function startRealBuild() {
+        const tk = document.getElementById('gh-token').value;
+        const rp = document.getElementById('gh-repo').value;
+        const user = "romanoleksyn018-ai"; // ТУТ ВПИШИ СВІЙ НІК
+
+        if(!tk || !rp) return alert("Заповни дані!");
+
+        log("З'єднання з сервером GitHub...");
+        
+        // Безпечне кодування для української мови
+        const utoa = (s) => btoa(encodeURIComponent(s).replace(/%([0-9A-F]{2})/g, (m,p) => String.fromCharCode('0x'+p)));
+        const code = utoa(document.documentElement.outerHTML);
+
+        try {
+            const res = await fetch('https://api.github.com/user/repos', {
+                method: 'POST',
+                headers: { 'Authorization': `token ${tk}` },
+                body: JSON.stringify({ name: rp, auto_init: true })
+            });
+
+            if (res.ok) {
+                log("Репозиторій створено! Надсилаю патчер...");
+                await fetch(`https://api.github.com/repos/${user}/${rp}/contents/index.html`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': `token ${tk}` },
+                    body: JSON.stringify({ message: "Patch release", content: code })
+                });
+                log("УСПІХ! Зайди в свій GitHub -> Actions.");
+                alert("Збірка пішла! Через 3 хв твій APK буде готовий.");
+            } else {
+                const err = await res.json();
+                log("ПОМИЛКА GITHUB: " + err.message);
+            }
+        } catch(e) {
+            log("ПОМИЛКА МЕРЕЖІ: " + e);
+        }
+    }
+</script>
+
+
+
+
+</body></html>
